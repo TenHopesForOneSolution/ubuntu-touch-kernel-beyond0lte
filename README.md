@@ -23,11 +23,12 @@ The original kernel documentation remains in [README](README).
 - Build `dm-crypt.ko` for early LUKS unlock, and a patched v4l2loopback 0.12.7
   exposing `capture_clients` for the userspace camera bridge.
 
-The source fixes were used on Droidian (`build-1`). Ubuntu Touch boot, AppArmor
-profile loading, suspend, calls and cameras still need physical-device testing.
-SELinux remains disabled for the vendor stack. Verify that the target Ubuntu
-Touch profiles load on this 4.14 kernel; the config check cannot establish ABI
-compatibility with the distribution's AppArmor policy.
+`build-2` booted Lomiri and loaded profiles with the adapted rootfs, but lacked
+UNIX socket peer labels. The config check alone cannot verify the AppArmor ABI.
+After installing a new kernel, check `systemctl is-active apparmor` and
+`cat /sys/kernel/security/apparmor/features/dbus/mask`. Verify `LinuxSecurityLabel`
+in `busctl call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetConnectionCredentials s com.ubports.biometryd.Service`.
+Retest MediaHub, biometric settings, Wi-Fi and the Android container.
 
 ## UBports Halium 12 comparison
 
@@ -39,6 +40,8 @@ fscrypt v2 support. The S10e configuration incorporates the following:
 
 - UBports Bluetooth RFCOMM TTY and BNEP filters (`4c94b4dd1e9a`), alongside
   the shared RFCOMM, HIDP and virtual HCI options.
+- AppArmor UNIX socket and D-Bus mediation from the [UBports S10 patch](https://gitlab.com/ubports/porting/community-ports/android10/samsung-galaxy-s10/kernel-samsung-exynos9820/-/commit/0d5d7e67bc4089f0cc4921d79746609df94fd2da)
+  together with the [peer-label lifetime fix](https://gitlab.com/ubports/porting/community-ports/android11/xiaomi-redmi-note-10s/kernel-xiaomi-mt6785/-/commit/6476676bb82cb432771af5360e31b959f307fbc3).
 - User namespaces with LOD_SEC disabled, System V IPC, VT and the `system`
   partition argument. Both trees use Samsung's SAR boot partition `/dev/sda14`.
 - The UBports screen-wake change (`ca6ddfc87701`) targets `Y771_D`; the S10e
