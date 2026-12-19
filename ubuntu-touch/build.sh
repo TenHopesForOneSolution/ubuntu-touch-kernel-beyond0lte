@@ -35,6 +35,13 @@ scripts/kconfig/merge_config.sh -m -O "$work/kernel" \
 make "${make_args[@]}" olddefconfig
 bash ubuntu-touch/check-config.sh "$work/kernel/.config"
 make "${make_args[@]}" -j"$jobs" Image dtbs modules
+# Samsung's import omitted these directories even with CONFIG_BT_* enabled.
+for protocol in rfcomm bnep hidp; do
+    grep -Eq " [tT] ${protocol}_" "$work/kernel/System.map" || {
+        echo "Bluetooth protocol missing from linked kernel: $protocol" >&2
+        exit 1
+    }
+done
 
 patch_file="$repo/ubuntu-touch/patches/v4l2loopback-capture-clients.patch"
 if patch -d "$work/v4l2loopback" -p1 --dry-run --batch --forward < "$patch_file" >/dev/null 2>&1; then
