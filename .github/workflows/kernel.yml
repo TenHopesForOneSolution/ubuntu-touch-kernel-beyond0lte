@@ -1,4 +1,4 @@
-name: Droidian S10e kernel
+name: Ubuntu Touch S10e kernel
 
 on:
   push:
@@ -6,11 +6,6 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish the next Build release after a successful main build
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -37,16 +32,16 @@ jobs:
           git rev-parse --verify HEAD
       - name: Check build and release scripts
         run: |
-          bash -n droidian/build.sh droidian/install-build-deps.sh
-          python3 -m unittest discover -s droidian/tests -v
+          for script in ubuntu-touch/*.sh; do bash -n "$script"; done
+          python3 -m unittest discover -s ubuntu-touch/tests -v
       - name: Install pinned kernel build dependencies
-        run: ./droidian/install-build-deps.sh
+        run: ./ubuntu-touch/install-build-deps.sh
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/droidian
-          key: s10e-inputs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('droidian/sources.lock.json', 'droidian/toolchain-files.json') }}
+          key: s10e-inputs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ubuntu-touch/sources.lock.json', 'ubuntu-touch/toolchain-files.json') }}
       - name: Build Image, device trees and modules
-        run: ./droidian/build.sh
+        run: ./ubuntu-touch/build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: s10e-kernel-${{ github.sha }}
@@ -56,12 +51,12 @@ jobs:
           compression-level: 0
 
   release:
-    name: Publish Build release
+    name: Publish Linux kernel release
     needs: build
     if: >-
-      github.repository == 'TenHopesForOneSolution/android_kernel_samsung_exynos9820_droidian' &&
+      github.repository == 'TenHopesForOneSolution/ubuntu-touch-kernel-beyond0lte' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -80,4 +75,4 @@ jobs:
       - name: Publish next Build (or resume its draft)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 droidian/release.py dist
+        run: python3 ubuntu-touch/release.py dist

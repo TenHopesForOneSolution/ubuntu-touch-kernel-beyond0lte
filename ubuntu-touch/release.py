@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Publish Build N after a successful main-branch build (serialized by CI)."""
+"""Publish the versioned Ubuntu Touch kernel after a successful main build."""
 import argparse
 import hashlib
 import json
@@ -75,6 +75,9 @@ class GitHub:
 
 def publish(api, directory, commit, run_url):
     info = validate_bundle(directory, commit)
+    version = re.fullmatch(r"(\d+\.\d+\.\d+)(?:-[\w.+-]+)?", info["kernel_release"])
+    if not version:
+        raise RuntimeError("Invalid kernel release version")
     releases = api.pages("/releases")
     existing = [r for r in releases if re.fullmatch(r"build-[1-9][0-9]*", r["tag_name"])
                 and r["target_commitish"] == commit]
@@ -87,7 +90,8 @@ def publish(api, directory, commit, run_url):
     if release is None:
         tags = [r["tag_name"] for r in releases] + [t["name"] for t in api.pages("/tags")]
         number = next_build_number(tags)
-        body = (f"Samsung Galaxy S10e (beyond0lte), Droidian/Halium Android 12 vendor.\n\n"
+        title = f"Linux {version[1]}-beyond0lte-{number} · Ubuntu Touch / Halium 12"
+        body = (f"Samsung Galaxy S10e (beyond0lte), Ubuntu Touch/Halium Android 12 vendor.\n\n"
                 f"Source: `{commit}`\nKernel: `{info['kernel_release']}`\n"
                 f"Workflow: {run_url}\n\n"
                 "Includes Image, compiled device trees, matching dm-crypt/v4l2loopback modules, "
@@ -97,7 +101,7 @@ def publish(api, directory, commit, run_url):
                 "The OS build must supply a matching initramfs and run depmod for the module tree.\n")
         release = api.request("/releases", "POST", {
             "tag_name": f"build-{number}", "target_commitish": commit,
-            "name": f"Build {number}", "body": body, "draft": True, "prerelease": True,
+            "name": title, "body": body, "draft": True, "prerelease": False,
         })
     # A failed upload leaves a draft. A rerun repairs that same draft/number.
     for asset in release.get("assets", []):
@@ -107,7 +111,9 @@ def publish(api, directory, commit, run_url):
         print("Uploading " + name, flush=True)
         api.request(upload + "?" + urllib.parse.urlencode({"name": name}),
                     "POST", (directory / name).read_bytes(), binary=True)
-    release = api.request("/releases/" + str(release["id"]), "PATCH", {"draft": False})
+    release = api.request("/releases/" + str(release["id"]), "PATCH", {
+        "draft": False, "prerelease": False, "make_latest": "true",
+    })
     print("Published " + release["name"] + ": " + release["html_url"])
     return release
 

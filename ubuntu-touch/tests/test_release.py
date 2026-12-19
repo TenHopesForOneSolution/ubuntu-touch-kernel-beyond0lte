@@ -15,6 +15,8 @@ class FakeGitHub:
         self.releases = releases or []
         self.fail_upload = fail_upload
         self.created = []
+        self.uploaded = []
+        self.published = None
 
     def pages(self, path):
         return self.releases if path == "/releases" else [{"name": "build-2"}]
@@ -27,10 +29,12 @@ class FakeGitHub:
         if path.startswith("https://"):
             if self.fail_upload:
                 raise RuntimeError("Simulated upload failure")
+            self.uploaded.append(path.split("?name=")[1])
             return {}
         if method == "DELETE":
             return None
-        return {"name": "Build 3", "html_url": "https://example.invalid/build-3"}
+        self.published = payload
+        return {"name": "Linux", "html_url": "https://example.invalid/build-3"}
 
 
 class ReleaseTests(unittest.TestCase):
@@ -40,7 +44,9 @@ class ReleaseTests(unittest.TestCase):
         self.path = Path(self.tmp.name)
         for name in ASSETS:
             (self.path / name).write_bytes(b"test artifact")
-        (self.path / "build-info.json").write_text(json.dumps({"kernel_commit": "a" * 40, "kernel_release": "test"}))
+        (self.path / "build-info.json").write_text(json.dumps({
+            "kernel_commit": "a" * 40, "kernel_release": "4.14.356-openela-rc1-ut-s10e-gaaaaaaaaaaaa",
+        }))
         (self.path / "SHA256SUMS").write_text("".join(
             hashlib.sha256((self.path / n).read_bytes()).hexdigest() + "  " + n + "\n" for n in sorted(ASSETS)))
 
@@ -62,9 +68,11 @@ class ReleaseTests(unittest.TestCase):
     def test_successful_release_uses_next_number(self):
         api = FakeGitHub()
         publish(api, self.path, "a" * 40, "run")
-        self.assertEqual(api.created[0]["name"], "Build 3")
+        self.assertEqual(api.created[0]["name"], "Linux 4.14.356-beyond0lte-3 · Ubuntu Touch / Halium 12")
         self.assertEqual(api.created[0]["tag_name"], "build-3")
-        self.assertTrue(api.created[0]["prerelease"])
+        self.assertIn("4.14.356-openela-rc1-ut-s10e-gaaaaaaaaaaaa", api.created[0]["body"])
+        self.assertCountEqual(api.uploaded, ASSETS | {"SHA256SUMS"})
+        self.assertEqual(api.published, {"draft": False, "prerelease": False, "make_latest": "true"})
 
     def test_rerun_does_not_duplicate_published_release(self):
         api = FakeGitHub([{"tag_name": "build-2", "target_commitish": "a" * 40,
@@ -78,6 +86,7 @@ class ReleaseTests(unittest.TestCase):
             publish(api, self.path, "a" * 40, "run")
         draft = api.created[0]
         self.assertTrue(draft["draft"])
+        self.assertIsNone(api.published)
         retry = FakeGitHub([draft])
         publish(retry, self.path, "a" * 40, "run")
         self.assertEqual(retry.created, [])

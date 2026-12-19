@@ -4,7 +4,7 @@
 set -euo pipefail
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 [[ $(id -u) == 0 ]] || { echo 'Run this inside the builder container as root' >&2; exit 1; }
-mapfile -t packages < <(python3 - "$repo/droidian/sources.lock.json" <<'PY'
+mapfile -t packages < <(python3 - "$repo/ubuntu-touch/sources.lock.json" <<'PY'
 import json, sys
 for name, version in json.load(open(sys.argv[1]))['build_packages'].items():
     print(name + '=' + version)

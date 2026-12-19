@@ -78,7 +78,7 @@ def fetch(item, cache, destination, metadata):
         for attempt in range(3):
             try:
                 print("Downloading " + item["name"], flush=True)
-                request = urllib.request.Request(item["url"], headers={"User-Agent": "droidian-s10e-builder"})
+                request = urllib.request.Request(item["url"], headers={"User-Agent": "ubuntu-touch-s10e-builder"})
                 with urllib.request.urlopen(request, timeout=120) as source, partial.open("wb") as target:
                     shutil.copyfileobj(source, target, 1024 * 1024)
                 verify_archive(item, partial, metadata)
