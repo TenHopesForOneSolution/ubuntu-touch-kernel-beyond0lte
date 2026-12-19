@@ -29,6 +29,24 @@ SELinux remains disabled for the vendor stack. Verify that the target Ubuntu
 Touch profiles load on this 4.14 kernel; the config check cannot establish ABI
 compatibility with the distribution's AppArmor policy.
 
+## UBports Halium 12 comparison
+
+The [UBports S10 kernel](https://gitlab.com/ubports/porting/community-ports/android10/samsung-galaxy-s10/kernel-samsung-exynos9820/-/tree/halium-12.0)
+at `b9b70b29c94c` shares ancestor `dadaa813fa93` with this tree. Its stock
+`exynos9820-beyond0lte_defconfig` resolves to Linux 4.14.280 with SELinux as
+default and AppArmor disabled. Keep the newer LineageOS base, AppArmor and
+fscrypt v2 support. The S10e configuration incorporates the following:
+
+- UBports Bluetooth RFCOMM TTY and BNEP filters (`4c94b4dd1e9a`), alongside
+  the shared RFCOMM, HIDP and virtual HCI options.
+- User namespaces with LOD_SEC disabled, System V IPC, VT and the `system`
+  partition argument. Both trees use Samsung's SAR boot partition `/dev/sda14`.
+- The UBports screen-wake change (`ca6ddfc87701`) targets `Y771_D`; the S10e
+  selects `Y771` in both configurations. Do not apply it to a different driver.
+- UBports ignores the Binder transaction security context flag (`d91f6cdf69e7`).
+  Retain this port's narrower fallback. Check `vndservicemanager` and HWC
+  startup with AppArmor enabled on the phone.
+
 ## Encryption
 
 Lomiri's Security & Privacy panel uses **fscrypt** for `/home/phablet`.
